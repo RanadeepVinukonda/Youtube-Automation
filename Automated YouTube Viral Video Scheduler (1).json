@@ -1,0 +1,353 @@
+{
+  "name": "Automated YouTube Viral Video Scheduler",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "daysInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "e6fd9581-345e-4e7f-a190-044b74a6d58e",
+      "name": "Every 2 Days",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        256,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Generate a viral video concept based on current trending topics. Research what's popular right now and create a compelling video idea.",
+        "options": {
+          "systemMessage": "You are a viral content strategist. Research current trending topics and generate a compelling video concept. Output ONLY a JSON object with these fields: topic (the trending topic), title (catchy YouTube title under 60 chars), description (engaging description with keywords), tags (array of 10-15 relevant tags), prompt (detailed text-to-video prompt for Sora describing the visual content in detail)"
+        }
+      },
+      "id": "0d2a8658-601a-4038-a6da-31d72cc8c07f",
+      "name": "Generate Video Concept",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        480,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "id-1",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "id-2",
+              "name": "description",
+              "value": "={{ $json.description }}",
+              "type": "string"
+            },
+            {
+              "id": "id-3",
+              "name": "tags",
+              "value": "={{ JSON.stringify($json.tags) }}",
+              "type": "array"
+            },
+            {
+              "id": "id-4",
+              "name": "videoPrompt",
+              "value": "={{ $json.prompt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "9c9103e3-2e2f-46c7-b16c-58e82354cb39",
+      "name": "Parse Video Metadata",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1088,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{ $json.title }}",
+        "regionCode": "IN",
+        "categoryId": "22",
+        "options": {
+          "description": "={{ $json.description }}",
+          "privacyStatus": "public",
+          "tags": "={{ $json.tags.join(', ') }}"
+        }
+      },
+      "id": "0de69ff1-4b92-4aa8-926f-59aba813e0b8",
+      "name": "Upload to YouTube",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        400
+      ],
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "LGZgg74gHGQ2VmUV",
+          "name": "YouTube account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.7
+        }
+      },
+      "id": "e8c99ab3-02c6-4190-b8a8-3844eb221832",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        560,
+        624
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "ApnvRdULo9Ghu9xD",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.pexels.com/videos/search?query={{ $json.videoPrompt }}&per_page=1&orientation=landscape",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.videoPrompt ? $json.videoPrompt : 'default query string' }}\n"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            },
+            {
+              "name": "orientation",
+              "value": "landscape"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "t7sSGgwunGg125Xnej3eweWsNLD2lHTNiZkrdq4FlU7B7QqwAnsJOR0V"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "ce39fed5-10e7-4a95-bd40-d2323417f3ed",
+      "name": "Search Pexels Videos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1792,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const videoFiles = $input.item.json.videos[0].video_files;\nconst hdVideo = videoFiles.find(v => v.quality === 'hd' && v.width === 1280) || videoFiles[0];\nreturn [{ json: { videoUrl: hdVideo.link, videoId: $input.item.json.videos[0].id } }];"
+      },
+      "id": "2026e981-07b0-481a-82df-c163cb656cf3",
+      "name": "Extract Video URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.videoUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "3223cf58-4ae3-4efb-a868-2df91a92befa",
+      "name": "Download Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const metadata = $('Parse Video Metadata').item.json;\n\nreturn [{\n  json: {\n    title: metadata.title,\n    description: metadata.description,\n    tags: metadata.tags,\n    thumbnailUrl: `https://via.placeholder.com/1280x720/FF0000/FFFFFF?text=${encodeURIComponent(metadata.title)}`\n  },\n  binary: $input.item.binary\n}];"
+      },
+      "id": "b8a3b7b7-d98e-4994-ade6-6ca4950c8a01",
+      "name": "Create Thumbnail Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.output;\n\n// Remove ```json and ``` wrappers\nconst cleaned = raw\n  .replace(/```json/g, \"\")\n  .replace(/```/g, \"\")\n  .trim();\n\nreturn [\n  {\n    json: JSON.parse(cleaned)\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        128
+      ],
+      "id": "3450d82a-b6bc-4aa3-b7fd-a3307ad77e40",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 2 Days": {
+      "main": [
+        [
+          {
+            "node": "Generate Video Concept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Video Concept": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Video Metadata": {
+      "main": [
+        [
+          {
+            "node": "Search Pexels Videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Video Concept",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Pexels Videos": {
+      "main": [
+        [
+          {
+            "node": "Extract Video URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Video URL": {
+      "main": [
+        [
+          {
+            "node": "Download Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Video": {
+      "main": [
+        [
+          {
+            "node": "Create Thumbnail Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Thumbnail Data": {
+      "main": [
+        [
+          {
+            "node": "Upload to YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Parse Video Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "78970cf2-5b28-4551-8401-193b1ec99bf2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "453acf5ccfb8883dbd73ca8c3c2658893b9b27b1bd41b02144de653fbccfa37d"
+  },
+  "id": "OESaDLav1SfXtnCd",
+  "tags": []
+}
